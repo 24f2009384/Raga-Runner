@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<title>Raga Runner 3D</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --accent: #ffaa00; --gold: #ffd700; --danger: #ff3366;
+    --text: #f0e8d8; --panel: rgba(255,255,255,0.06); --border: rgba(255,170,0,0.25);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:100%; height:100%; background:#000; overflow:hidden; font-family:'Rajdhani',sans-serif; color:var(--text); }
+  #renderer-wrap { position:fixed; inset:0; z-index:0; }
+  .screen { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:all; }
+  .screen.hidden { display:none !important; }
+
+  /* MODE */
+  #mode-screen {
+    background:radial-gradient(ellipse at 50% 35%,rgba(255,100,0,.12) 0%,transparent 70%),
+               radial-gradient(ellipse at 20% 80%,rgba(255,50,150,.07) 0%,transparent 50%),
+               linear-gradient(160deg,#0a0500,#140800,#080010);
+    gap:0; padding:40px 30px;
+  }
+  .logo-wrap { text-align:center; margin-bottom:6px; }
+  .logo-main { font-family:'Cinzel',serif; font-size:42px; font-weight:900; letter-spacing:8px;
+    background:linear-gradient(135deg,#ffcc44,#ff6600,#ff3399);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+    filter:drop-shadow(0 0 20px rgba(255,120,0,.5)); display:block; }
+  .logo-3d { font-family:'Cinzel',serif; font-size:10px; letter-spacing:14px; color:rgba(255,170,0,.6); text-transform:uppercase; display:block; margin-top:2px; }
+  .logo-sub { font-size:11px; letter-spacing:6px; color:rgba(240,210,160,.5); text-transform:uppercase; margin-bottom:34px; }
+  .mode-cards { display:flex; flex-direction:column; gap:14px; width:100%; max-width:360px; }
+  .mode-card { background:rgba(255,255,255,.04); border:1px solid rgba(255,170,0,.18); border-radius:14px; padding:20px 22px; cursor:pointer; transition:all .25s; backdrop-filter:blur(12px); position:relative; overflow:hidden; }
+  .mode-card::before { content:''; position:absolute; inset:0; border-radius:14px; background:linear-gradient(135deg,rgba(255,170,0,.04),transparent 60%); opacity:0; transition:opacity .25s; }
+  .mode-card:hover { border-color:var(--accent); transform:translateY(-3px); box-shadow:0 12px 40px rgba(255,120,0,.15); }
+  .mode-card:hover::before { opacity:1; }
+  .mode-card-title { font-family:'Cinzel',serif; font-size:17px; font-weight:700; letter-spacing:3px; color:var(--accent); margin-bottom:5px; }
+  .mode-card-desc { font-size:12px; color:rgba(240,210,160,.7); line-height:1.6; }
+  .mode-card-tag { display:inline-block; margin-top:9px; font-size:9px; letter-spacing:3px; text-transform:uppercase; padding:3px 10px; border-radius:20px; background:rgba(255,170,0,.08); color:var(--accent); border:1px solid rgba(255,170,0,.2); }
+  .lb-link { margin-top:18px; font-size:10px; letter-spacing:5px; text-transform:uppercase; color:rgba(240,210,160,.5); cursor:pointer; transition:color .2s; }
+  .lb-link:hover { color:var(--gold); }
+
+  /* MENU */
+  #menu-screen {
+    background:radial-gradient(ellipse at 50% 30%,rgba(255,100,0,.1),transparent 65%),
+               linear-gradient(160deg,#0a0500,#140800,#08000f);
+    gap:0; padding:36px 28px;
+  }
+  .menu-title { font-family:'Cinzel',serif; font-size:12px; letter-spacing:7px; color:rgba(255,170,0,.7); text-transform:uppercase; margin-bottom:22px; }
+  .raga-grid { display:flex; flex-direction:column; gap:10px; width:100%; max-width:360px; }
+  .raga-btn { background:rgba(255,255,255,.04); border:1px solid rgba(255,170,0,.18); border-radius:10px; padding:14px 18px; cursor:pointer; transition:all .2s; display:flex; justify-content:space-between; align-items:center; backdrop-filter:blur(10px); }
+  .raga-btn:hover { background:rgba(255,170,0,.07); border-color:var(--accent); transform:translateX(5px); box-shadow:-4px 0 0 var(--accent); }
+  .raga-btn .name { font-family:'Cinzel',serif; font-size:15px; font-weight:700; letter-spacing:2px; }
+  .raga-btn .notes { font-size:11px; color:rgba(240,210,160,.65); letter-spacing:2px; }
+  .back-btn { margin-top:18px; font-size:10px; letter-spacing:5px; color:rgba(240,210,160,.5); cursor:pointer; transition:color .2s; text-transform:uppercase; }
+  .back-btn:hover { color:var(--accent); }
+
+  /* READY */
+  #ready-screen {
+    background:radial-gradient(ellipse at 50% 40%,rgba(255,100,0,.08),transparent 70%),linear-gradient(160deg,#0a0500,#140800,#08000f);
+    gap:15px; padding:38px 26px;
+  }
+  .ready-label { font-size:10px; letter-spacing:7px; color:rgba(240,210,160,.6); text-transform:uppercase; }
+  .ready-raga-name { font-family:'Cinzel',serif; font-size:34px; font-weight:900; letter-spacing:4px; text-align:center; }
+  .scale-display { display:flex; gap:9px; flex-wrap:wrap; justify-content:center; }
+  .scale-note { width:44px; height:44px; border-radius:50%; background:rgba(255,170,0,.07); border:1.5px solid var(--accent); display:flex; align-items:center; justify-content:center; font-family:'Cinzel',serif; font-size:12px; font-weight:700; color:var(--accent); }
+  .ready-instructions { font-size:12px; line-height:1.9; color:rgba(240,210,160,.8); text-align:center; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px 18px; width:100%; max-width:360px; }
+  .ready-instructions strong { color:var(--accent); }
+  .name-wrap { width:100%; max-width:360px; display:flex; flex-direction:column; gap:5px; }
+  .name-wrap label { font-size:9px; letter-spacing:5px; color:rgba(240,210,160,.6); text-transform:uppercase; }
+  #player-name { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:11px 14px; font-family:'Rajdhani',sans-serif; font-size:15px; font-weight:600; color:#fff; outline:none; width:100%; letter-spacing:2px; transition:border-color .2s; }
+  #player-name:focus { border-color:var(--accent); }
+  .start-btn { background:var(--accent); color:#000; border:none; border-radius:10px; padding:15px 40px; font-family:'Cinzel',serif; font-size:15px; font-weight:700; letter-spacing:4px; cursor:pointer; transition:all .2s; width:100%; max-width:360px; }
+  .start-btn:hover { background:#fff; box-shadow:0 0 30px rgba(255,170,0,.4); transform:translateY(-2px); }
+
+  /* HUD */
+  #hud { position:fixed; inset:0; pointer-events:none; z-index:5; }
+  #hud.hidden { display:none; }
+  .hud-top { position:absolute; top:0; left:0; right:0; padding:14px 20px; display:flex; justify-content:space-between; align-items:flex-start; background:linear-gradient(180deg,rgba(0,0,0,.65),transparent); }
+  .hud-raga { font-family:'Cinzel',serif; font-size:11px; letter-spacing:3px; color:var(--accent); opacity:.8; }
+  .hud-score { font-family:'Cinzel',serif; font-size:26px; font-weight:700; color:#fff; }
+  .hud-mult { font-size:10px; letter-spacing:2px; color:rgba(240,210,160,.6); margin-top:2px; }
+  .hud-lives { position:absolute; top:18px; left:50%; transform:translateX(-50%); display:flex; gap:7px; }
+  .life-dot { width:10px; height:10px; border-radius:50%; background:var(--accent); box-shadow:0 0 8px var(--accent); transition:all .3s; }
+  .life-dot.lost { background:transparent; box-shadow:none; border:1px solid rgba(255,255,255,.15); }
+  #lane-indicators { position:absolute; bottom:100px; left:0; right:0; display:flex; justify-content:center; }
+  .lane-ind { width:33.33%; height:60px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:6px; }
+  .lane-ind-bar { width:55px; height:3px; border-radius:3px; background:rgba(255,255,255,.12); transition:all .15s; }
+  .lane-ind.active .lane-ind-bar { background:var(--accent); box-shadow:0 0 12px var(--accent); height:5px; }
+  #combo-flash { position:absolute; top:38%; left:50%; transform:translate(-50%,-50%); font-family:'Cinzel',serif; font-size:30px; font-weight:900; color:var(--gold); text-shadow:0 0 25px rgba(255,215,0,.9); opacity:0; pointer-events:none; letter-spacing:4px; transition:opacity .12s; }
+
+  /* TOUCH */
+  #touch-zones { position:fixed; bottom:0; left:0; right:0; height:220px; display:flex; z-index:6; pointer-events:all; }
+  .tz { flex:1; opacity:0; cursor:pointer; }
+  @media (hover:hover) { #touch-zones { pointer-events:none; } }
+
+  /* TRANSITION */
+  #transition-overlay { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; pointer-events:none; opacity:0; transition:opacity .5s; background:rgba(0,0,0,.85); backdrop-filter:blur(6px); }
+  #transition-overlay.show { opacity:1; pointer-events:all; }
+  .trans-label { font-size:10px; letter-spacing:7px; color:rgba(240,210,160,.55); text-transform:uppercase; }
+  .trans-name { font-family:'Cinzel',serif; font-size:32px; font-weight:900; letter-spacing:4px; }
+  .trans-notes { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .trans-note { width:38px; height:38px; border-radius:50%; border:1.5px solid var(--accent); display:flex; align-items:center; justify-content:center; font-family:'Cinzel',serif; font-size:11px; font-weight:700; background:rgba(255,170,0,.07); }
+  .trans-bar { width:200px; height:3px; background:rgba(255,255,255,.1); border-radius:3px; overflow:hidden; margin-top:8px; }
+  .trans-fill { height:100%; background:var(--accent); width:0%; transition:width 3s linear; border-radius:3px; }
+
+  /* SCREEN FLASH */
+  #screen-flash { position:fixed; inset:0; pointer-events:none; z-index:50; opacity:0; transition:opacity .05s; }
+
+  /* GAMEOVER */
+  #gameover-screen { background:radial-gradient(ellipse at 50% 40%,rgba(255,30,80,.08),transparent 70%),linear-gradient(160deg,#080004,#050010); gap:14px; padding:40px 28px; }
+  .go-title { font-family:'Cinzel',serif; font-size:38px; font-weight:900; color:var(--danger); letter-spacing:4px; text-shadow:0 0 40px rgba(255,51,102,.6); }
+  .go-reason { font-size:12px; color:rgba(240,210,160,.75); text-align:center; }
+  .go-score-box { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:20px 40px; text-align:center; width:100%; max-width:340px; }
+  .go-slabel { font-size:10px; letter-spacing:5px; color:rgba(240,210,160,.6); text-transform:uppercase; }
+  .go-sval { font-family:'Cinzel',serif; font-size:54px; font-weight:900; color:var(--accent); line-height:1.1; text-shadow:0 0 30px rgba(255,170,0,.4); }
+  .go-ssub { font-size:11px; color:rgba(240,210,160,.6); letter-spacing:2px; }
+  .go-buttons { display:flex; gap:10px; width:100%; max-width:340px; }
+  .go-btn { flex:1; padding:13px; border-radius:10px; font-family:'Cinzel',serif; font-size:12px; font-weight:700; letter-spacing:3px; cursor:pointer; transition:all .2s; border:none; }
+  .go-btn.prim { background:var(--accent); color:#000; }
+  .go-btn.prim:hover { background:#fff; }
+  .go-btn.sec { background:var(--panel); color:var(--text); border:1px solid var(--border); }
+  .go-btn.sec:hover { border-color:var(--accent); color:var(--accent); }
+  .go-lb-btn { width:100%; max-width:340px; padding:12px; border-radius:10px; text-align:center; background:var(--panel); border:1px solid var(--border); cursor:pointer; transition:all .2s; font-family:'Cinzel',serif; font-size:11px; font-weight:700; letter-spacing:3px; color:var(--text); }
+  .go-lb-btn:hover { border-color:var(--accent); color:var(--accent); }
+
+  /* LEADERBOARD */
+  #leaderboard-screen { background:radial-gradient(ellipse at 50% 20%,rgba(255,215,0,.04),transparent 60%),linear-gradient(160deg,#050502,#0a0800); padding:28px 22px; gap:11px; }
+  .lb-title { font-family:'Cinzel',serif; font-size:20px; font-weight:900; letter-spacing:6px; color:var(--gold); text-align:center; }
+  .lb-tabs { display:flex; gap:0; width:100%; max-width:360px; background:var(--panel); border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+  .lb-tab { flex:1; padding:9px 2px; text-align:center; font-size:9px; letter-spacing:3px; text-transform:uppercase; cursor:pointer; transition:all .2s; color:rgba(240,210,160,.6); }
+  .lb-tab.active { background:rgba(255,170,0,.1); color:var(--accent); }
+  .lb-list { width:100%; max-width:360px; flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:5px; }
+  .lb-list::-webkit-scrollbar { width:3px; } .lb-list::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+  .lb-row { display:grid; grid-template-columns:28px 1fr auto auto; gap:8px; align-items:center; background:var(--panel); border:1px solid transparent; border-radius:8px; padding:9px 12px; font-size:13px; }
+  .lb-row.top-1 { background:rgba(255,215,0,.05); border-color:rgba(255,215,0,.18); }
+  .lb-row.top-2 { background:rgba(192,192,192,.03); } .lb-row.top-3 { background:rgba(205,127,50,.03); }
+  .lb-rank { font-family:'Cinzel',serif; font-weight:700; color:rgba(240,210,160,.5); font-size:11px; }
+  .lb-row.top-1 .lb-rank { color:var(--gold); } .lb-row.top-2 .lb-rank { color:#c0c0c0; } .lb-row.top-3 .lb-rank { color:#cd7f32; }
+  .lb-name { font-weight:600; letter-spacing:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lb-raga { font-size:9px; letter-spacing:2px; color:rgba(240,210,160,.55); text-transform:uppercase; }
+  .lb-score { font-family:'Cinzel',serif; font-weight:700; color:var(--accent); font-size:15px; }
+  .lb-msg { text-align:center; color:rgba(240,210,160,.5); font-size:12px; letter-spacing:3px; padding:24px; }
+</style>
+</head>
+<body>
+<div id="renderer-wrap"></div>
+<div id="screen-flash"></div>
+
+<div id="transition-overlay">
+  <div class="trans-label">Raga changing to</div>
+  <div class="trans-name" id="trans-name"></div>
+  <div class="trans-notes" id="trans-notes"></div>
+  <div class="trans-bar"><div class="trans-fill" id="trans-fill"></div></div>
+</div>
+
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div>
+      <div class="hud-raga" id="hud-raga-name"></div>
+      <div class="hud-mult" id="hud-mult"></div>
+    </div>
+    <div class="hud-score" id="hud-score">0</div>
+  </div>
+  <div class="hud-lives" id="hud-lives"></div>
+  <div id="lane-indicators">
+    <div class="lane-ind" id="li-0"><div class="lane-ind-bar"></div></div>
+    <div class="lane-ind" id="li-1"><div class="lane-ind-bar"></div></div>
+    <div class="lane-ind" id="li-2"><div class="lane-ind-bar"></div></div>
+  </div>
+  <div id="combo-flash"></div>
+</div>
+
+<div id="touch-zones">
+  <div class="tz" id="tz0"></div>
+  <div class="tz" id="tz1"></div>
+  <div class="tz" id="tz2"></div>
+</div>
+
+<div id="mode-screen" class="screen">
+  <div class="logo-wrap">
+    <span class="logo-main">RAGA RUNNER</span>
+  </div>
+  <div class="logo-sub">A journey through swaras</div>
+  <div class="mode-cards">
+    <div class="mode-card" id="mode-practice">
+      <div class="mode-card-title">INDIVIDUAL MODE</div>
+      <div class="mode-card-desc">Choose your raga. Speed escalates relentlessly.</div>
+      <div class="mode-card-tag">Single Raga</div>
+    </div>
+    <div class="mode-card" id="mode-journey">
+      <div class="mode-card-title">RAGA JOURNEY</div>
+      <div class="mode-card-desc">All 4 ragas in random order. Can you keep up?</div>
+      <div class="mode-card-tag">4 Ragas · Continuous</div>
+    </div>
+  </div>
+  <div class="lb-link" id="mode-lb-link">⟐ LEADERBOARD ⟐</div>
+</div>
+
+<div id="menu-screen" class="screen hidden">
+  <div class="menu-title">Choose your raga</div>
+  <div class="raga-grid" id="raga-grid"></div>
+  <div class="lb-link" id="menu-lb-link" style="margin-top:14px;">⟐ LEADERBOARD ⟐</div>
+  <div class="back-btn" id="menu-back" style="margin-top:6px;">← back</div>
+</div>
+
+<div id="ready-screen" class="screen hidden">
+  <div class="ready-label">Flying through</div>
+  <div class="ready-raga-name" id="ready-raga-name"></div>
+  <div class="scale-display" id="ready-scale"></div>
+  <div class="ready-instructions" id="ready-instr">
+    Catch only notes in your raga.<br/>
+    <strong>← →</strong> arrow keys or tap to switch lanes.<br/>
+    Wrong swara = lose a life. Three lives total.
+  </div>
+  <div class="name-wrap">
+    <label>Your name for the leaderboard</label>
+    <input type="text" id="player-name" placeholder="Anonymous" maxlength="20" autocomplete="off" spellcheck="false"/>
+  </div>
+  <button class="start-btn" id="start-btn">LAUNCH</button>
+  <div class="back-btn" id="ready-back">← back</div>
+</div>
+
+<div id="gameover-screen" class="screen hidden">
+  <div class="go-title">GAME OVER</div>
+  <div class="go-reason" id="go-reason"></div>
+  <div class="go-score-box">
+    <div class="go-slabel">Final Score</div>
+    <div class="go-sval" id="go-score">0</div>
+    <div class="go-ssub" id="go-rank-line"></div>
+  </div>
+  <div class="go-buttons">
+    <button class="go-btn prim" id="go-retry">RETRY</button>
+    <button class="go-btn sec" id="go-menu">MENU</button>
+  </div>
+  <div class="go-lb-btn" id="go-lb">VIEW LEADERBOARD</div>
+</div>
+
+<div id="leaderboard-screen" class="screen hidden">
+  <div class="lb-title">LEADERBOARD</div>
+  <!-- Mode switcher: Practice vs Journey -->
+  <div class="lb-tabs" style="max-width:360px;width:100%;margin-bottom:6px;">
+    <div class="lb-tab active" id="lb-mode-practice" data-mode="practice">PRACTICE</div>
+    <div class="lb-tab" id="lb-mode-journey" data-mode="journey">JOURNEY</div>
+  </div>
+  <!-- Practice sub-tabs (raga filter) -->
+  <div class="lb-tabs" id="lb-practice-tabs" style="max-width:360px;width:100%;">
+    <div class="lb-tab active" data-filter="all">ALL</div>
+    <div class="lb-tab" data-filter="mohana">MOHANA</div>
+    <div class="lb-tab" data-filter="hindola">HINDOLA</div>
+    <div class="lb-tab" data-filter="hamsanadam">HAMSA</div>
+    <div class="lb-tab" data-filter="revati">REVATI</div>
+  </div>
+  <!-- Journey has no sub-filter -->
+  <div id="lb-journey-tabs" style="display:none;max-width:360px;width:100%;text-align:center;font-size:9px;letter-spacing:4px;color:rgba(240,210,160,.45);padding:8px 0 2px;text-transform:uppercase;">All Ragas Combined</div>
+  <div class="lb-list" id="lb-list"></div>
+  <div class="back-btn" id="lb-back">← back</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ════════════════════════════════════
+//  AUDIO
+// ════════════════════════════════════
+let audioCtx = null;
+const soundBuffers = {};
+let tanpuraNode = null;
+let tanpuraGain = null;
+let audioLoaded = false;
+
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+async function loadAudio() {
+  if (audioLoaded) return;
+  ensureAudio();
+  const notes = ["S","R1","R2","G1","G2","M1","M2","P","D1","D2","N1","N2"];
+  const loads = notes.map(async n => {
+    try {
+      const resp = await fetch(`assets/sounds/${n}.ogg`);
+      if (!resp.ok) return;
+      const buf = await resp.arrayBuffer();
+      soundBuffers[n] = await audioCtx.decodeAudioData(buf);
+    } catch(e) {}
+  });
+  const loadTanpura = async name => {
+    try {
+      const resp = await fetch(`assets/sounds/${name}.ogg`);
+      if (!resp.ok) return;
+      const buf = await resp.arrayBuffer();
+      soundBuffers[name] = await audioCtx.decodeAudioData(buf);
+    } catch(e) {}
+  };
+  await Promise.all([...loads, loadTanpura('tanpura'), loadTanpura('tanpura2')]);
+  audioLoaded = true;
+}
+
+function playNote(n) {
+  if (!audioCtx || !soundBuffers[n]) return;
+  const src = audioCtx.createBufferSource();
+  src.buffer = soundBuffers[n];
+  const g = audioCtx.createGain();
+  g.gain.value = 0.9;
+  src.connect(g).connect(audioCtx.destination);
+  src.start();
+}
+
+function startTanpura(raga) {
+  stopTanpura();
+  const file = raga === 'hindola' ? 'tanpura2' : 'tanpura';
+  if (!audioCtx || !soundBuffers[file]) return;
+  tanpuraGain = audioCtx.createGain();
+  tanpuraGain.gain.setValueAtTime(0, audioCtx.currentTime);
+  tanpuraGain.gain.linearRampToValueAtTime(0.35, audioCtx.currentTime + 1.5);
+  tanpuraNode = audioCtx.createBufferSource();
+  tanpuraNode.buffer = soundBuffers[file];
+  tanpuraNode.loop = true;
+  tanpuraNode.connect(tanpuraGain).connect(audioCtx.destination);
+  tanpuraNode.start();
+}
+
+function stopTanpura() {
+  if (tanpuraGain) {
+    try { tanpuraGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.4); } catch(e) {}
+    setTimeout(() => { try { tanpuraNode.stop(); } catch(e) {} }, 500);
+  }
+  tanpuraNode = null;
+  tanpuraGain = null;
+}
+
+// ════════════════════════════════════
+//  DATA
+// ════════════════════════════════════
+const SWARASTHANAS = ["S","R1","R2","G1","G2","M1","M2","P","D1","D2","N1","N2"];
+const RAGAS = {
+  mohana:     { notes:["S","R2","G2","P","D2"],   color:0xffaa00, hex:"#ffaa00", fog:0x0d0800 },
+  hindola:    { notes:["S","G1","M1","D1","N1"],  color:0xff6b35, hex:"#ff6b35", fog:0x100500 },
+  hamsanadam: { notes:["S","R2","M2","P","N2"],   color:0x88ddff, hex:"#88ddff", fog:0x040a14 },
+  revati:     { notes:["S","R1","M1","P","N1"],   color:0xff88cc, hex:"#ff88cc", fog:0x100006 }
+};
+
+// ════════════════════════════════════
+//  SUPABASE
+// ════════════════════════════════════
+const SUPABASE_URL = "https://mfkrsvnezlnsrzzilmpf.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_jz3kNcv3RVd0JrgPU0f3FQ_KURehDwD";
+
+// Single table: scores
+// Columns: player_name (text), raga (text, nullable), score (int), mode (text: 'practice'|'journey')
+// Add a "mode" column to your Supabase scores table if not already present.
+async function fetchLeaderboard(mode="practice", raga=null) {
+  let url = `${SUPABASE_URL}/rest/v1/scores?select=player_name,raga,score,mode&order=score.desc&limit=50`;
+  url += `&mode=eq.${mode}`;
+  if (mode === "practice" && raga && raga !== "all") url += `&raga=eq.${raga}`;
+  try {
+    const r = await fetch(url, { headers:{"apikey":SUPABASE_ANON_KEY,"Authorization":`Bearer ${SUPABASE_ANON_KEY}`}});
+    return r.ok ? r.json() : [];
+  } catch(e) { return []; }
+}
+
+async function submitScore(player_name, raga, sc, mode="practice") {
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/scores`, {
+      method:"POST",
+      headers:{"apikey":SUPABASE_ANON_KEY,"Authorization":`Bearer ${SUPABASE_ANON_KEY}`,"Content-Type":"application/json","Prefer":"return=minimal"},
+      body: JSON.stringify({
+        player_name: player_name || "Anonymous",
+        raga: mode === "journey" ? null : raga,
+        score: sc,
+        mode
+      })
+    });
+    return r.ok;
+  } catch(e) { return false; }
+}
+
+// ════════════════════════════════════
+//  THREE.JS SETUP
+// ════════════════════════════════════
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:"high-performance"});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+document.getElementById("renderer-wrap").appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0d0800, 0.022);
+scene.background = new THREE.Color(0x04020a);
+
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth/window.innerHeight, 0.1, 250);
+camera.position.set(0, 5.5, 14);
+camera.lookAt(0, 2.0, -5);
+
+window.addEventListener("resize", () => {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+});
+
+// LIGHTS
+const ambient = new THREE.AmbientLight(0x0a0a18, 2);
+scene.add(ambient);
+const sunLight = new THREE.DirectionalLight(0xffcc88, 3);
+sunLight.position.set(4, 12, 4);
+scene.add(sunLight);
+const pLight1 = new THREE.PointLight(0xffaa00, 5, 25);
+pLight1.position.set(0, 4, 0);
+scene.add(pLight1);
+const pLight2 = new THREE.PointLight(0xff6600, 3, 18);
+pLight2.position.set(0, 2, -6);
+scene.add(pLight2);
+
+const LANE_X = [-3.4, 0, 3.4];
+
+// ─── TRACK ──────────────────────────
+const TILE_DEPTH = 8;
+const TILE_COUNT = 22;
+const trackTiles = [];
+
+const tileTex = (() => {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 256;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#0a0400"; ctx.fillRect(0,0,256,256);
+  ctx.strokeStyle = "rgba(255,160,0,0.15)"; ctx.lineWidth = 1;
+  for (let x=0; x<=256; x+=32) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,256); ctx.stroke(); }
+  for (let y=0; y<=256; y+=32) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(256,y); ctx.stroke(); }
+  return new THREE.CanvasTexture(c);
+})();
+
+const tiledMat = new THREE.MeshStandardMaterial({map:tileTex, color:0x332200, emissive:0x0a0400, roughness:0.8, metalness:0.1});
+for (let i=0; i<TILE_COUNT; i++) {
+  const tile = new THREE.Mesh(new THREE.PlaneGeometry(10.5, TILE_DEPTH), tiledMat.clone());
+  tile.rotation.x = -Math.PI/2;
+  tile.position.set(0, 0, -60 + i * TILE_DEPTH);
+  scene.add(tile);
+  trackTiles.push(tile);
+}
+
+// Edge walls
+const edgeMat = new THREE.MeshStandardMaterial({color:0x2a1200, emissive:0x100600, roughness:0.5, metalness:0.6});
+[-5.4, 5.4].forEach(x => {
+  const w = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.5, 200), edgeMat);
+  w.position.set(x, 0.75, -70);
+  scene.add(w);
+});
+
+// Lane stripes
+const stripeMat = new THREE.MeshStandardMaterial({color:0xffaa00, emissive:0xff6600, emissiveIntensity:1.5, transparent:true, opacity:0.35});
+[-1.7, 1.7].forEach(x => {
+  const s = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 200), stripeMat);
+  s.position.set(x, 0.03, -70);
+  scene.add(s);
+});
+
+// ─── ARCHES ─────────────────────────
+const archGroup = new THREE.Group();
+scene.add(archGroup);
+const archData = [];
+const archMat = new THREE.MeshStandardMaterial({color:0x2a1000, emissive:0x100500, roughness:0.4, metalness:0.7});
+
+function buildArch(z) {
+  const g = new THREE.Group();
+  const pilGeo = new THREE.CylinderGeometry(0.18, 0.24, 8, 8);
+  [-5.2, 5.2].forEach(x => {
+    const p = new THREE.Mesh(pilGeo, archMat.clone());
+    p.position.set(x, 4, 0);
+    g.add(p);
+    // top ornament
+    const om = new THREE.MeshStandardMaterial({color:0xffcc00, emissive:0xff8800, emissiveIntensity:0.9});
+    const o = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 8), om);
+    o.position.set(x, 8.3, 0);
+    g.add(o);
+  });
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(11, 0.35, 0.5), archMat.clone());
+  beam.position.set(0, 8.1, 0);
+  g.add(beam);
+  const glowMat = new THREE.MeshStandardMaterial({color:0xffaa00, emissive:0xffaa00, emissiveIntensity:2});
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.08, 0.08), glowMat);
+  glow.position.set(0, 8.4, 0);
+  g.add(glow);
+  const topDia = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), new THREE.MeshStandardMaterial({color:0xffdd66, emissive:0xffaa00, emissiveIntensity:1.5}));
+  topDia.position.set(0, 8.9, 0);
+  g.add(topDia);
+  g.position.z = z;
+  archGroup.add(g);
+  return g;
+}
+
+for (let i=0; i<14; i++) {
+  const z = -70 + i*14;
+  archData.push({mesh:buildArch(z), z});
+}
+
+// ─── STARS ──────────────────────────
+const sPts = new Float32Array(4200);
+for (let i=0; i<4200; i+=3) {
+  sPts[i] = (Math.random()-.5)*500;
+  sPts[i+1] = Math.random()*80 + 8;
+  sPts[i+2] = (Math.random()-.5)*500;
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute("position", new THREE.BufferAttribute(sPts, 3));
+scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({color:0xfff0e0, size:0.35, transparent:true, opacity:0.55})));
+
+// ─── HIT PARTICLES ──────────────────
+// FIX: use a dedicated array and properly remove from scene
+const hitParticles = [];
+
+function spawnHit(x, y, z, good, color) {
+  const count = good ? 14 : 18;
+  for (let i=0; i<count; i++) {
+    const geo = new THREE.SphereGeometry(good ? 0.09 : 0.13, 4, 4);
+    const mat = new THREE.MeshStandardMaterial({
+      color: good ? color : 0xff1133,
+      emissive: good ? color : 0xff0022,
+      emissiveIntensity: 1.8,
+      transparent: true,
+      opacity: 1
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    const angle = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+    const upAngle = (Math.random() - 0.3) * Math.PI;
+    const spd = Math.random() * 4 + 1;
+    m.userData = {
+      vx: Math.cos(angle) * Math.sin(upAngle + 1) * spd,
+      vy: Math.abs(Math.cos(upAngle)) * spd + 1,
+      vz: Math.sin(angle) * Math.sin(upAngle + 1) * spd,
+      life: 1,
+      decay: 0.045 + Math.random() * 0.03
+    };
+    scene.add(m);
+    hitParticles.push(m);
+  }
+}
+
+// ─── PLAYER ─────────────────────────
+const playerGroup = new THREE.Group();
+
+const crystalMat = new THREE.MeshStandardMaterial({
+  color:0xffcc00, metalness:1, roughness:0, emissive:0xffaa00, emissiveIntensity:0.5, transparent:true, opacity:0.92
+});
+const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.8, 0), crystalMat);
+crystal.scale.set(1, 0.4, 1.4);
+playerGroup.add(crystal);
+
+const coreMat = new THREE.MeshStandardMaterial({color:0xffffff, emissive:0xffdd44, emissiveIntensity:5});
+const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), coreMat);
+core.scale.set(1, 0.4, 1.2);
+playerGroup.add(core);
+
+const playerLight = new THREE.PointLight(0xffdd44, 5, 10);
+playerLight.position.set(0, -1, 0);
+playerGroup.add(playerLight);
+
+playerGroup.position.set(0, 1.8, 10);
+scene.add(playerGroup);
+
+// ─── NOTE ORBS ──────────────────────
+// FIX: store isSafe reliably on the object, not re-derived from swara
+const activeOrbs = [];
+const NOTE_SPAWN_Z = -55;
+const NOTE_COLLECT_Z_MIN = 7;
+const NOTE_COLLECT_Z_MAX = 12;
+const NOTE_EXPIRE_Z = 16;
+
+function makeNoteTexture(swara) {
+  const c = document.createElement("canvas"); c.width = 128; c.height = 128;
+  const ctx = c.getContext("2d");
+  // Background disc — same amber for all notes
+  ctx.beginPath();
+  ctx.arc(64, 64, 58, 0, Math.PI * 2);
+  ctx.fillStyle = "#1a0e00";
+  ctx.fill();
+  ctx.strokeStyle = "#ffaa00";
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  // Text
+  ctx.font = "bold 60px Rajdhani, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#ffcc44";
+  ctx.fillText(swara, 64, 66);
+  return new THREE.CanvasTexture(c);
+}
+
+class NoteOrb {
+  constructor(lane, swara, isSafe) {
+    this.lane = lane;
+    this.swara = swara;
+    this.isSafe = isSafe; // FIX: stored directly from constructor, not re-checked
+    this.alive = true;
+
+    this.group = new THREE.Group();
+
+    // Glow sphere behind label — same amber for all notes
+    const glowMat = new THREE.MeshStandardMaterial({
+      color: 0xffaa00, emissive: 0xffaa00, emissiveIntensity: 1.2, transparent: true, opacity: 0.25
+    });
+    const glowMesh = new THREE.Mesh(new THREE.SphereGeometry(0.65, 12, 12), glowMat);
+    this.group.add(glowMesh);
+
+    // Note label sprite — clearly readable
+    const tex = makeNoteTexture(swara);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, depthTest:false, transparent:true}));
+    sprite.renderOrder = 999;
+    sprite.scale.set(1.5, 1.5, 1);
+    this.group.add(sprite);
+
+    // Small point light — same amber for all notes
+    const pl = new THREE.PointLight(0xffaa00, 2.5, 6);
+    this.group.add(pl);
+
+    this.group.position.set(LANE_X[lane], 2, NOTE_SPAWN_Z);
+    scene.add(this.group);
+    this.mesh = this.group; // alias for position access
+  }
+
+  update(spd) {
+    this.group.position.z += spd;
+    // gentle bob
+    this.group.position.y = 2 + Math.sin(performance.now() * 0.004 + this.lane) * 0.15;
+    // gentle rotation on glow sphere
+    // no rotation on orbs — stable appearance
+  }
+
+  dispose() {
+    if (!this.alive) return;
+    this.alive = false;
+    scene.remove(this.group);
+    // Dispose geometries and materials
+    this.group.traverse(obj => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        if (obj.material.map) obj.material.map.dispose();
+        obj.material.dispose();
+      }
+    });
+  }
+}
+
+// ════════════════════════════════════
+//  GAME STATE
+// ════════════════════════════════════
+let gameState = "MENU";
+let currentRaga = "mohana";
+let playerName = "Anonymous";
+let score = 0;
+let combo = 0;
+let lives = 3;
+let lostLifeAt = -1;
+let playerLane = 1;
+let targetX = 0;
+let spawnTimer = 0;
+let frameCount = 0;
+let gameMode = "practice";
+let journeyOrder = [];
+let journeyIndex = 0;
+let journeyTimer = 0;
+let transitioning = false;
+let lastError = "";
+let cameraShake = 0;
+
+const JOURNEY_FRAMES = 60 * 60;
+const TRANS_FRAMES = 4 * 60;
+
+// FIX: speed formula kept stable and bounded
+function calcSpeed(sc) {
+  let eff = sc;
+  if (lostLifeAt > 0) {
+    const n = sc - lostLifeAt;
+    eff = lostLifeAt * 0.55 + (sc - lostLifeAt * 0.55) * Math.min(n / 20, 1);
+  }
+  return Math.min(0.18 + eff * 0.008, 0.85);
+}
+
+function calcSpawnInterval(sc) {
+  return Math.max(38, 100 - Math.floor(sc * 0.5));
+}
+
+function getMult(c) {
+  return c >= 10 ? 3 : c >= 5 ? 2 : 1;
+}
+
+function renderLives() {
+  const el = document.getElementById("hud-lives");
+  el.innerHTML = "";
+  for (let i=0; i<3; i++) {
+    const d = document.createElement("div");
+    d.className = "life-dot" + (i >= lives ? " lost" : "");
+    el.appendChild(d);
+  }
+}
+
+function updateLaneInds() {
+  for (let i=0; i<3; i++) {
+    const el = document.getElementById(`li-${i}`);
+    if (el) el.classList.toggle("active", i === playerLane);
+  }
+}
+
+let flashTO = null;
+function triggerFlash(col, a=0.3) {
+  const el = document.getElementById("screen-flash");
+  el.style.background = col;
+  el.style.opacity = a;
+  clearTimeout(flashTO);
+  flashTO = setTimeout(() => { el.style.opacity = 0; }, 130);
+}
+
+function showCombo(v) { /* combo flash disabled */ }
+
+function applyRagaTheme(rn) {
+  const r = RAGAS[rn];
+  pLight1.color.set(r.color);
+  pLight2.color.set(r.color);
+  scene.fog.color.set(r.fog);
+  document.getElementById("hud-raga-name").textContent = rn.toUpperCase();
+  document.getElementById("hud-raga-name").style.color = r.hex;
+}
+
+// ════════════════════════════════════
+//  RENDER LOOP
+// ════════════════════════════════════
+let lastT = performance.now();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now();
+  const dt = Math.min((now - lastT) / 16.67, 2.5);
+  lastT = now;
+
+  // ── HIT PARTICLES — always update & clean up ──
+  // FIX: this was completely missing, causing particles to stick around forever
+  for (let i = hitParticles.length - 1; i >= 0; i--) {
+    const p = hitParticles[i];
+    p.position.x += p.userData.vx * 0.07 * dt;
+    p.position.y += p.userData.vy * 0.07 * dt;
+    p.position.z += p.userData.vz * 0.07 * dt;
+    p.userData.vy -= 0.06 * dt; // gravity
+    p.userData.life -= p.userData.decay * dt;
+    p.material.opacity = Math.max(0, p.userData.life);
+    if (p.userData.life <= 0) {
+      scene.remove(p);
+      p.geometry.dispose();
+      p.material.dispose();
+      hitParticles.splice(i, 1);
+    }
+  }
+
+  if (gameState === "PLAYING") {
+    frameCount++;
+    const spd = calcSpeed(score);
+
+    // Journey timer
+    if (gameMode === "journey" && !transitioning) {
+      journeyTimer++;
+      if (journeyTimer >= JOURNEY_FRAMES) {
+        journeyIndex++;
+        if (journeyIndex >= journeyOrder.length) {
+          lastError = "You completed the Raga Journey!";
+          endGame(); return;
+        }
+        showTransition(journeyOrder[journeyIndex], () => { lostLifeAt = score; });
+      }
+    }
+
+    // Player movement
+    targetX = LANE_X[playerLane];
+    playerGroup.position.x += (targetX - playerGroup.position.x) * 0.18 * dt;
+    const tilt = (targetX - playerGroup.position.x) * -0.25;
+    playerGroup.rotation.z += (tilt - playerGroup.rotation.z) * 0.15 * dt;
+    playerGroup.position.y = 1.8 + Math.sin(now * 0.003) * 0.1;
+    // Player crystal spin
+    // Player crystal — no spinning, stays stable
+    // crystal.rotation.y += 0.025 * dt;
+    // core.rotation.y -= 0.04 * dt;
+
+    // Spawn orbs
+    if (!transitioning) spawnTimer++;
+    if (spawnTimer >= calcSpawnInterval(score)) {
+      spawnTimer = 0;
+      const lane = Math.floor(Math.random() * 3);
+      const isSafe = Math.random() < 0.55;
+      const rdata = RAGAS[currentRaga];
+
+      let swara;
+      if (isSafe) {
+        // FIX: pick from raga notes only (original code used random()*5 which was wrong for ragas with <5 notes)
+        swara = rdata.notes[Math.floor(Math.random() * rdata.notes.length)];
+      } else {
+        // FIX: pick only from notes NOT in the raga so wrong notes are always truly wrong
+        const badPool = SWARASTHANAS.filter(s => !rdata.notes.includes(s));
+        swara = badPool[Math.floor(Math.random() * badPool.length)];
+      }
+
+      activeOrbs.push(new NoteOrb(lane, swara, isSafe));
+    }
+
+    // Update and check orbs
+    for (let i = activeOrbs.length - 1; i >= 0; i--) {
+      const orb = activeOrbs[i];
+      if (!orb.alive) { activeOrbs.splice(i, 1); continue; }
+
+      orb.update(spd * dt);
+
+      const oz = orb.group.position.z;
+      const ox = orb.group.position.x;
+
+      // ── COLLECTION ZONE ──
+      // FIX: skip all collision checks during transition — orbs are harmless
+      if (!transitioning && oz > NOTE_COLLECT_Z_MIN && oz < NOTE_COLLECT_Z_MAX) {
+        if (Math.abs(ox - playerGroup.position.x) < 1.55) {
+          // Collect this orb
+          playNote(orb.swara);
+          spawnHit(ox, orb.group.position.y, oz, orb.isSafe, RAGAS[currentRaga].color);
+          orb.dispose();
+          activeOrbs.splice(i, 1);
+
+          if (orb.isSafe) {
+            // ── CORRECT NOTE ──
+            combo++;
+            const mult = getMult(combo);
+            score += mult;
+            document.getElementById("hud-score").textContent = score;
+            document.getElementById("hud-mult").textContent = mult > 1 ? `×${mult} COMBO  SPD ${calcSpeed(score).toFixed(2)}` : `SPD ${calcSpeed(score).toFixed(2)}`;
+            triggerFlash(RAGAS[currentRaga].hex, 0.07);
+            pLight1.intensity = 10;
+            setTimeout(() => { pLight1.intensity = 5; }, 90);
+          } else {
+            // ── WRONG NOTE ──
+            combo = 0;
+            lives--;
+            lostLifeAt = score;
+            renderLives();
+            cameraShake = 20;
+            triggerFlash("#ff1144", 0.55);
+            document.getElementById("hud-mult").textContent = "";
+
+            // Clear remaining orbs so player has a breather
+            for (let j = activeOrbs.length - 1; j >= 0; j--) {
+              activeOrbs[j].dispose();
+            }
+            activeOrbs.length = 0;
+            spawnTimer = -60; // pause before next spawn
+
+            if (lives <= 0) {
+              lastError = `'${orb.swara}' is not in ${currentRaga}!`;
+              stopTanpura();
+              endGame();
+              return;
+            }
+          }
+          continue; // orb already spliced, move on
+        }
+      }
+
+      // ── PAST PLAYER ──
+      if (oz > NOTE_EXPIRE_Z) {
+        if (orb.isSafe) {
+          combo = 0; // missed a good note, reset combo
+          document.getElementById("hud-mult").textContent = "";
+        }
+        orb.dispose();
+        activeOrbs.splice(i, 1);
+      }
+    }
+
+    // Scroll world
+    const worldSpd = spd * dt;
+    trackTiles.forEach(tile => {
+      tile.position.z += worldSpd;
+      if (tile.position.z > 16) tile.position.z -= TILE_COUNT * TILE_DEPTH;
+    });
+    archData.forEach(ad => {
+      ad.mesh.position.z += worldSpd;
+      if (ad.mesh.position.z > 20) ad.mesh.position.z -= 200;
+      // Spin top diamonds
+      const topD = ad.mesh.children.find(c => c.geometry && c.geometry.type === "OctahedronGeometry");
+      if (topD) topD.rotation.y += 0.02 * dt;
+    });
+  }
+
+  // Camera
+  if (cameraShake > 0) {
+    camera.position.x = (Math.random() - 0.5) * 0.28 * (cameraShake / 20);
+    camera.position.y = 5.5 + (Math.random() - 0.5) * 0.2 * (cameraShake / 20);
+    cameraShake -= 1.8 * dt;
+    if (cameraShake < 0) cameraShake = 0;
+  } else {
+    camera.position.x += (playerGroup.position.x * -0.12 - camera.position.x) * 0.06 * dt;
+    camera.position.y += (5.5 - camera.position.y) * 0.05 * dt;
+  }
+  camera.lookAt(playerGroup.position.x * 0.35, 2.0, -4);
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// ════════════════════════════════════
+//  UI
+// ════════════════════════════════════
+function showScreen(name) {
+  gameState = name;
+  document.getElementById("mode-screen").classList.toggle("hidden", name !== "MODE");
+  document.getElementById("menu-screen").classList.toggle("hidden", name !== "MENU");
+  document.getElementById("ready-screen").classList.toggle("hidden", name !== "READY");
+  document.getElementById("gameover-screen").classList.toggle("hidden", name !== "GAMEOVER");
+  document.getElementById("leaderboard-screen").classList.toggle("hidden", name !== "LEADERBOARD");
+  document.getElementById("hud").classList.toggle("hidden", name !== "PLAYING");
+}
+
+function buildMenu() {
+  const grid = document.getElementById("raga-grid");
+  grid.innerHTML = "";
+  for (const [name, data] of Object.entries(RAGAS)) {
+    const btn = document.createElement("div");
+    btn.className = "raga-btn";
+    btn.innerHTML = `<div>
+      <div class="name" style="color:${data.hex}">${name.toUpperCase()}</div>
+      <div class="notes">${data.notes.join(" · ")}</div>
+    </div>`;
+    btn.addEventListener("click", () => { currentRaga = name; openReady(name); });
+    grid.appendChild(btn);
+  }
+}
+
+function openReady(rn) {
+  const d = RAGAS[rn];
+  document.getElementById("ready-raga-name").textContent = rn.toUpperCase();
+  document.getElementById("ready-raga-name").style.color = d.hex;
+  const scaleEl = document.getElementById("ready-scale");
+  scaleEl.innerHTML = "";
+  d.notes.forEach(n => {
+    const el = document.createElement("div");
+    el.className = "scale-note";
+    el.style.borderColor = d.hex;
+    el.style.color = d.hex;
+    el.style.boxShadow = `0 0 10px ${d.hex}33`;
+    el.textContent = n;
+    scaleEl.appendChild(el);
+  });
+  showScreen("READY");
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i+1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// FIX: full reset of all state on new game
+function startGame() {
+  score = 0; combo = 0; lives = 3; lostLifeAt = -1;
+  spawnTimer = 0; frameCount = 0; journeyTimer = 0;
+  transitioning = false; lastError = ""; cameraShake = 0;
+
+  // Clear all orbs from scene
+  activeOrbs.forEach(o => o.dispose());
+  activeOrbs.length = 0;
+
+  // Clear all particles from scene
+  for (let i = hitParticles.length - 1; i >= 0; i--) {
+    scene.remove(hitParticles[i]);
+    hitParticles[i].geometry.dispose();
+    hitParticles[i].material.dispose();
+  }
+  hitParticles.length = 0;
+
+  playerLane = 1;
+  targetX = 0;
+  playerGroup.position.x = 0;
+  playerGroup.rotation.z = 0;
+
+  document.getElementById("hud-score").textContent = "0";
+  document.getElementById("hud-mult").textContent = "";
+  renderLives();
+  updateLaneInds();
+  applyRagaTheme(currentRaga);
+  startTanpura(currentRaga);
+  showScreen("PLAYING");
+}
+
+async function endGame() {
+  stopTanpura();
+  document.getElementById("go-score").textContent = score;
+  document.getElementById("go-reason").textContent = lastError;
+  document.getElementById("go-rank-line").textContent = "";
+  showScreen("GAMEOVER");
+  if (score > 0) {
+    // submitScore handles mode internally — journey rows always get raga=null regardless of currentRaga
+    const ok = await submitScore(playerName || "Anonymous", currentRaga, score, gameMode);
+    if (ok) {
+      try {
+        const all = await fetchLeaderboard(gameMode, null);
+        const rank = all.findIndex(r => r.score <= score) + 1;
+        if (rank > 0) document.getElementById("go-rank-line").textContent = `Rank #${rank} of ${all.length}`;
+      } catch(e) {}
+    }
+  }
+}
+
+function showTransition(nextRaga, onDone) {
+  transitioning = true;
+  // FIX: clear all in-flight orbs immediately so nothing can hit the player during transition
+  activeOrbs.forEach(o => o.dispose());
+  activeOrbs.length = 0;
+  spawnTimer = -999; // ensure no new orbs spawn during transition
+  const d = RAGAS[nextRaga];
+  document.getElementById("trans-name").textContent = nextRaga.toUpperCase();
+  document.getElementById("trans-name").style.color = d.hex;
+  document.getElementById("trans-notes").innerHTML = d.notes.map(n =>
+    `<div class="trans-note" style="border-color:${d.hex};color:${d.hex}">${n}</div>`
+  ).join("");
+  const fill = document.getElementById("trans-fill");
+  fill.style.transition = "none"; fill.style.width = "0%";
+  document.getElementById("transition-overlay").classList.add("show");
+  requestAnimationFrame(() => { fill.style.transition = "width 3s linear"; fill.style.width = "100%"; });
+  setTimeout(() => {
+    document.getElementById("transition-overlay").classList.remove("show");
+    currentRaga = nextRaga;
+    applyRagaTheme(nextRaga);
+    // tanpura keeps playing uninterrupted through raga changes
+    activeOrbs.forEach(o => o.dispose()); activeOrbs.length = 0;
+    spawnTimer = 0; transitioning = false; journeyTimer = 0;
+    onDone();
+  }, 4000);
+}
+
+// ── EVENTS ──
+document.addEventListener("keydown", e => {
+  if (gameState !== "PLAYING") return;
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+    if (playerLane > 0) { playerLane--; updateLaneInds(); }
+  }
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+    if (playerLane < 2) { playerLane++; updateLaneInds(); }
+  }
+});
+
+[0,1,2].forEach(i => {
+  const el = document.getElementById(`tz${i}`);
+  el.addEventListener("touchstart", e => {
+    e.preventDefault();
+    if (gameState === "PLAYING") { playerLane = i; updateLaneInds(); }
+  }, {passive:false});
+  el.addEventListener("click", () => {
+    if (gameState === "PLAYING") { playerLane = i; updateLaneInds(); }
+  });
+});
+
+document.getElementById("mode-practice").addEventListener("click", () => {
+  gameMode = "practice"; buildMenu(); showScreen("MENU");
+});
+document.getElementById("mode-journey").addEventListener("click", () => {
+  gameMode = "journey";
+  journeyOrder = shuffle(Object.keys(RAGAS));
+  journeyIndex = 0;
+  currentRaga = journeyOrder[0];
+  document.getElementById("ready-instr").innerHTML =
+    `All 4 ragas, random order. Shifts every ~60 seconds.<br/><strong>← →</strong> arrow keys or tap lanes.<br/>Wrong swara = lose a life.`;
+  openReady(currentRaga);
+});
+
+document.getElementById("menu-back").addEventListener("click", () => showScreen("MODE"));
+document.getElementById("ready-back").addEventListener("click", () => gameMode === "journey" ? showScreen("MODE") : showScreen("MENU"));
+
+document.getElementById("start-btn").addEventListener("click", async () => {
+  ensureAudio();
+  playerName = document.getElementById("player-name").value.trim() || "Anonymous";
+  await loadAudio();
+  startGame();
+});
+
+document.getElementById("go-retry").addEventListener("click", () => startGame());
+document.getElementById("go-menu").addEventListener("click", () => showScreen("MODE"));
+document.getElementById("go-lb").addEventListener("click", () => {
+  showScreen("LEADERBOARD");
+  // Open directly to the mode the player just played
+  setLbMode(gameMode);
+});
+
+document.getElementById("mode-lb-link").addEventListener("click", () => { showScreen("LEADERBOARD"); setLbMode("practice"); });
+document.getElementById("menu-lb-link").addEventListener("click", () => { showScreen("LEADERBOARD"); setLbMode("practice"); });
+document.getElementById("lb-back").addEventListener("click", () => showScreen("MODE"));
+
+// Mode toggle (Practice / Journey)
+let currentLbMode = "practice";
+let currentLbFilter = "all";
+
+function setLbMode(mode) {
+  currentLbMode = mode;
+  currentLbFilter = "all";
+  // Update mode tab highlights
+  document.getElementById("lb-mode-practice").classList.toggle("active", mode === "practice");
+  document.getElementById("lb-mode-journey").classList.toggle("active", mode === "journey");
+  // Show/hide sub-tabs
+  document.getElementById("lb-practice-tabs").style.display = mode === "practice" ? "flex" : "none";
+  document.getElementById("lb-journey-tabs").style.display = mode === "journey" ? "block" : "none";
+  // Reset practice sub-tab highlights
+  document.querySelectorAll("#lb-practice-tabs .lb-tab").forEach((t,i) => t.classList.toggle("active", i === 0));
+  loadLeaderboard();
+}
+
+document.getElementById("lb-mode-practice").addEventListener("click", () => setLbMode("practice"));
+document.getElementById("lb-mode-journey").addEventListener("click", () => setLbMode("journey"));
+
+document.querySelectorAll("#lb-practice-tabs .lb-tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll("#lb-practice-tabs .lb-tab").forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    currentLbFilter = tab.dataset.filter;
+    loadLeaderboard();
+  });
+});
+
+async function loadLeaderboard() {
+  const le = document.getElementById("lb-list");
+  le.innerHTML = `<div class="lb-msg">LOADING...</div>`;
+  try {
+    const filter = currentLbMode === "journey" ? null : (currentLbFilter === "all" ? null : currentLbFilter);
+    const data = await fetchLeaderboard(currentLbMode, filter);
+    if (!data || !data.length) { le.innerHTML = `<div class="lb-msg">No scores yet!</div>`; return; }
+    le.innerHTML = "";
+    data.forEach((row, i) => {
+      const div = document.createElement("div");
+      div.className = `lb-row${i===0?" top-1":i===1?" top-2":i===2?" top-3":""}`;
+      const name = row.player_name.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+      // Journey rows show raga as "JOURNEY", practice shows raga name
+      const ragaLabel = currentLbMode === "journey" ? "journey" : row.raga;
+      div.innerHTML = `
+        <div class="lb-rank">${i<3?["🥇","🥈","🥉"][i]:"#"+(i+1)}</div>
+        <div class="lb-name">${name}</div>
+        <div class="lb-raga">${ragaLabel}</div>
+        <div class="lb-score">${row.score}</div>`;
+      le.appendChild(div);
+    });
+  } catch(e) {
+    le.innerHTML = `<div class="lb-msg">Could not load scores.</div>`;
+  }
+}
+
+buildMenu();
+showScreen("MODE");
+</script>
+</body>
+</html>
